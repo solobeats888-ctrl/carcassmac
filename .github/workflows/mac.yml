@@ -22,7 +22,7 @@ jobs:
           otool -L "out/root/Sound Carcass.clap/Contents/MacOS/scemu"
       - name: Open it as a DAW would
         run: |
-          clang++ -std=c++17 -fobjc-arc -Ithirdparty/clap/include mac/smoke.mm -framework Cocoa -o smoke
+          clang++ -std=c++17 -fobjc-arc -Ithirdparty/clap/include mac/smoke.mm -framework Cocoa -framework OpenGL -o smoke
           ./smoke "out/root/Sound Carcass.clap/Contents/MacOS/scemu" "out/root/Sound Carcass.clap"
       - name: Installer
         run: |
@@ -36,9 +36,10 @@ jobs:
           path: |
             out/*.pkg
             window.png
+            screen.png
       - name: Leave the installer in the branch "instalador"
         run: |
-          mkdir dist && cp out/*.pkg window.png LICENSE dist/ && cd dist
+          mkdir dist && cp out/*.pkg window.png screen.png LICENSE dist/ && cd dist
           shasum -a 256 *.pkg > SHA256.txt
           git init -q -b instalador && git add -A
           git -c user.name=github-actions -c user.email=actions@github.com commit -qm "Installer from $GITHUB_SHA"

@@ -1,10 +1,42 @@
 // Opens every step a DAW takes with the plugin: load, list, create, activate, window, close.
+#define GL_SILENCE_DEPRECATION
 #import <Cocoa/Cocoa.h>
+#include <OpenGL/gl.h>
 #include <dlfcn.h>
 #include <clap/clap.h>
 #include <cstdio>
 #include <cstring>
-static const void *host_ext(const clap_host_t *, const char *) { return nullptr; }
+#include <set>
+#include <vector>
+static void say(const clap_host_t *, clap_log_severity, const char *m) { printf("log: %s\n", m); fflush(stdout); }
+static const clap_host_log_t logger = { say };
+static const void *host_ext(const clap_host_t *, const char *id) { return strcmp(id, CLAP_EXT_LOG) ? nullptr : &logger; }
+// the colours the window's OpenGL has drawn: 1 is an empty window
+static int colours(NSView *v, int depth)
+{
+	printf("%*s%s hidden %d frame %.0fx%.0f+%.0f+%.0f layer %d\n", depth * 2, "", object_getClassName(v), v.hidden, v.frame.size.width, v.frame.size.height, v.frame.origin.x, v.frame.origin.y, v.layer != nil);
+	int best = 0;
+	if ([v isKindOfClass:[NSOpenGLView class]])
+	{
+		NSOpenGLContext *c = [(NSOpenGLView *)v openGLContext];
+		[c makeCurrentContext];
+		GLint stencil = -1, fbo = -1; glGetIntegerv(GL_STENCIL_BITS, &stencil); glGetIntegerv(0x8CA6, &fbo);
+		printf("GL %s | %s | stencil %d fbo %d error %x\n", glGetString(GL_VERSION), glGetString(GL_RENDERER), stencil, fbo, glGetError());
+		NSSize px = [v convertSizeToBacking:v.bounds.size];
+		std::vector<uint32_t> buf((size_t)px.width * (size_t)px.height);
+		for (GLenum from : { GL_FRONT, GL_BACK })
+		{
+			glReadBuffer(from);
+			glReadPixels(0, 0, (GLsizei)px.width, (GLsizei)px.height, GL_RGBA, GL_UNSIGNED_BYTE, buf.data());
+			const int n = (int)std::set<uint32_t>(buf.begin(), buf.end()).size();
+			printf("%s colours %d error %x\n", from == GL_FRONT ? "front" : "back", n, glGetError());
+			if (n > best) best = n;
+		}
+		[NSOpenGLContext clearCurrentContext];
+	}
+	for (NSView *k in v.subviews) { const int n = colours(k, depth + 1); if (n > best) best = n; }
+	return best;
+}
 static void nop(const clap_host_t *) {}
 #define CHECK(c) do { if (!(c)) { fprintf(stderr, "FAIL: %s\n", #c); return 1; } printf("ok: %s\n", #c); fflush(stdout); } while (0)
 int main(int argc, char **argv)
@@ -48,6 +80,9 @@ int main(int argc, char **argv)
 		printf("window %ux%u\n", w, h);
 		char cmd[256]; snprintf(cmd, sizeof cmd, "screencapture -x -o -l%ld window.png || screencapture -x window.png", (long)[win windowNumber]);
 		system(cmd);
+		system("screencapture -x screen.png");
+		const int drawn = colours([win contentView], 0);
+		printf("drawn colours: %d\n", drawn);
 		gui->destroy(p); p->deactivate(p); p->destroy(p); entry->deinit();
 		puts("smoke test passed");
 	}
