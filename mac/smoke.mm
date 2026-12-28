@@ -31,6 +31,16 @@ static int colours(NSView *v, int depth)
 			const int n = (int)std::set<uint32_t>(buf.begin(), buf.end()).size();
 			printf("%s colours %d error %x\n", from == GL_FRONT ? "front" : "back", n, glGetError());
 			if (n > best) best = n;
+			if (from == GL_FRONT)
+				if (FILE *f = fopen("drawn.ppm", "wb"))
+				{
+					const int W = (int)px.width, H = (int)px.height;
+					fprintf(f, "P6\n%d %d\n255\n", W, H);
+					for (int y = H - 1; y >= 0; y--)
+						for (int x = 0; x < W; x++)
+							fwrite(&buf[(size_t)y * W + x], 1, 3, f);
+					fclose(f);
+				}
 		}
 		[NSOpenGLContext clearCurrentContext];
 	}
@@ -83,6 +93,7 @@ int main(int argc, char **argv)
 		system("screencapture -x screen.png");
 		const int drawn = colours([win contentView], 0);
 		printf("drawn colours: %d\n", drawn);
+		CHECK(drawn > 50);
 		gui->destroy(p); p->deactivate(p); p->destroy(p); entry->deinit();
 		puts("smoke test passed");
 	}
