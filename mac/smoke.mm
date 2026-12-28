@@ -37,7 +37,7 @@ int main(int argc, char **argv)
 		NSWindow *win = [[NSWindow alloc] initWithContentRect:NSMakeRect(20, 20, w, h) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
 		[win makeKeyAndOrderFront:nil];
 		[NSApp activateIgnoringOtherApps:YES];
-		clap_window_t cw = {}; cw.api = CLAP_WINDOW_API_COCOA; cw.cocoa = (void *)[win contentView];
+		clap_window_t cw = {}; cw.api = CLAP_WINDOW_API_COCOA; cw.cocoa = (__bridge void *)[win contentView];
 		CHECK(gui->set_parent(p, &cw));
 		CHECK(gui->show(p));
 		NSDate *end = [NSDate dateWithTimeIntervalSinceNow:8];
