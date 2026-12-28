@@ -1,7 +1,10 @@
 name: mac
-on: [push, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: macos-15
@@ -33,3 +36,10 @@ jobs:
           path: |
             out/*.pkg
             window.png
+      - name: Leave the installer in the branch "instalador"
+        run: |
+          mkdir dist && cp out/*.pkg window.png LICENSE dist/ && cd dist
+          shasum -a 256 *.pkg > SHA256.txt
+          git init -q -b instalador && git add -A
+          git -c user.name=github-actions -c user.email=actions@github.com commit -qm "Installer from $GITHUB_SHA"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" instalador
