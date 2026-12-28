@@ -1,0 +1,35 @@
+name: mac
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DSCEMU_BUILD_TOOLS=OFF "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
+          cmake --build build --target scemu_clap -j 4
+          B=$(find build -maxdepth 2 -name 'scemu.clap' -type d | head -1); test -n "$B"
+          mkdir -p out/root && cp -R "$B" "out/root/Sound Carcass.clap"
+          codesign --force --deep -s - "out/root/Sound Carcass.clap"
+          lipo -info "out/root/Sound Carcass.clap/Contents/MacOS/scemu"
+          otool -L "out/root/Sound Carcass.clap/Contents/MacOS/scemu"
+      - name: Open it as a DAW would
+        run: |
+          clang++ -std=c++17 -fobjc-arc -Ithirdparty/clap/include mac/smoke.mm -framework Cocoa -o smoke
+          ./smoke "out/root/Sound Carcass.clap/Contents/MacOS/scemu" "out/root/Sound Carcass.clap"
+      - name: Installer
+        run: |
+          pkgbuild --analyze --root out/root out/c.plist
+          plutil -replace 0.BundleIsRelocatable -bool NO out/c.plist
+          pkgbuild --root out/root --component-plist out/c.plist --identifier net.superctr.sound-carcass.mac --version 0.1.0 --install-location "/Library/Audio/Plug-Ins/CLAP" "out/SoundCarcass-Mac.pkg"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SoundCarcass-Mac
+          path: |
+            out/*.pkg
+            window.png
