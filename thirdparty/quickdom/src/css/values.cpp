@@ -3,6 +3,12 @@
 
 #include <algorithm>
 #include <charconv>
+#ifdef __APPLE__
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+#include <xlocale.h>
+#endif
 #include <cmath>
 #include <cstring>
 
@@ -73,7 +79,12 @@ double to_double(std::string_view s)
 	if (!s.empty() && s[0] == '+')
 		s.remove_prefix(1);
 	double v = 0;
+#ifdef __APPLE__
+	// Apple's library has no from_chars for a double; the null locale is C's
+	v = strtod_l(std::string(s).c_str(), nullptr, nullptr);
+#else
 	std::from_chars(s.data(), s.data() + s.size(), v);
+#endif
 	return v;
 }
 
@@ -578,8 +589,19 @@ std::string format_number(double v)
 	if (std::floor(v) == v && std::fabs(v) < 1e15)
 		return std::to_string((long long)v);
 	char buf[64];
+#ifdef __APPLE__
+	// to_chars for a double needs macOS 13.3: the shortest text that reads back the same
+	for (int digits = 1; digits <= 17; digits++)
+	{
+		snprintf_l(buf, sizeof(buf), nullptr, "%.*g", digits, v);
+		if (strtod_l(buf, nullptr, nullptr) == v)
+			break;
+	}
+	return buf;
+#else
 	auto r = std::to_chars(buf, buf + sizeof(buf), v);
 	return std::string(buf, r.ptr);
+#endif
 }
 
 std::string serialize(const Length &l)
