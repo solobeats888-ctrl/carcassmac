@@ -11,7 +11,7 @@ jobs:
       - name: Build
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DSCEMU_BUILD_TOOLS=OFF "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
-          cmake --build build --target scemu_clap -j 4
+          cmake --build build --target scemu_clap -j 4 -- -k
           B=$(find build -maxdepth 2 -name 'scemu.clap' -type d | head -1); test -n "$B"
           mkdir -p out/root && cp -R "$B" "out/root/Sound Carcass.clap"
           codesign --force --deep -s - "out/root/Sound Carcass.clap"

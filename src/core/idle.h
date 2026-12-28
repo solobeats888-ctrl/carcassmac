@@ -1,6 +1,7 @@
 #ifndef SCEMU_IDLE_H
 #define SCEMU_IDLE_H
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
